@@ -1,6 +1,6 @@
-// Katanas de Forgadores - VERSIÓN 2.0
-// CRUD con PROMESAS (.then / .catch) y alertas de SweetAlert2
-// El backend es un solo archivo: api.php
+// Katanas de Forgadores - VERSIÓN 3.0
+// CRUD con AXIOS y alertas de SweetAlert2
+// El backend es el mismo api.php de la versión 2 (un solo archivo con PDO)
 
 // ---------- Configuración ----------
 // En Netlify las llamadas van a /api/ y el archivo _redirects las manda a AwardSpace.
@@ -11,7 +11,7 @@ if (location.hostname.endsWith("netlify.app")) {
 } else if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
     URL_API = "http://localhost/web/api/php/"; // tu XAMPP (aquí debe estar api.php)
 } else {
-    URL_API = "http://katanasv2.atwebpages.com/api/";
+    URL_API = "http://katanasv2.atwebpages.com/api3/";
 }
 const API = URL_API + "api.php";
 
@@ -41,16 +41,6 @@ let katanas = [];
 let idEditando = null; // null = agregando, con valor = editando
 
 // ---------- Funciones ----------
-
-// Hace el fetch y devuelve una PROMESA con el JSON de la respuesta
-function pedir(url, opciones) {
-    return fetch(url, opciones).then(function (respuesta) {
-        if (!respuesta.ok) {
-            throw new Error("Error del servidor: " + respuesta.status);
-        }
-        return respuesta.json();
-    });
-}
 
 function llenarSelects() {
     selectFilo.innerHTML = '<option value="">Selecciona el filo</option>';
@@ -111,20 +101,21 @@ function mostrar() {
     tabla.innerHTML = filas;
 }
 
-// GET: trae las katanas y las pinta (devuelve la promesa, sin atrapar el error)
-function traerKatanas() {
-    return pedir(API).then(function (datos) {
-        katanas = datos;
-        mostrar();
-    });
+// GET: trae las katanas y las pinta (si falla, el error lo atrapa quien la llamó)
+async function traerKatanas() {
+    const respuesta = await axios.get(API);
+    katanas = respuesta.data;
+    mostrar();
 }
 
 // Lo mismo, pero mostrando la alerta si algo sale mal (se usa al iniciar)
-function cargarKatanas() {
-    traerKatanas().catch(function (error) {
+async function cargarKatanas() {
+    try {
+        await traerKatanas();
+    } catch (error) {
         console.log(error);
         Swal.fire("Error", "No se pudieron cargar las katanas", "error");
-    });
+    }
 }
 
 function limpiarFormulario() {
@@ -165,7 +156,7 @@ function abrirEditar(id) {
 }
 
 // POST (agregar) o PUT (actualizar)
-function guardarKatana() {
+async function guardarKatana() {
     const katana = {
         nombre: inputNombre.value.trim(),
         forgador: inputForgador.value.trim(),
@@ -177,65 +168,57 @@ function guardarKatana() {
     // Las alertas de SweetAlert se ven detrás del dialog, por eso lo cierro antes
     if (Object.values(katana).includes("")) {
         dialogo.close();
-        Swal.fire("Faltan datos", "Llena todos los campos", "warning").then(function () {
-            dialogo.showModal();
-        });
+        await Swal.fire("Faltan datos", "Llena todos los campos", "warning");
+        dialogo.showModal();
         return;
     }
 
     dialogo.close();
 
     const editando = idEditando !== null;
-    if (editando) {
-        katana.id = idEditando;
-    }
 
-    pedir(API, {
-        method: editando ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(katana)
-    })
-        .then(function () {
-            return traerKatanas(); // vuelve a cargar la tabla
-        })
-        .then(function () {
-            Swal.fire({
-                icon: "success",
-                title: editando ? "Katana actualizada" : "Katana agregada",
-                timer: 1800,
-                showConfirmButton: false
-            });
-        })
-        .catch(function (error) {
-            console.log(error);
-            Swal.fire("Error", "No se pudo guardar la katana", "error");
+    try {
+        if (editando) {
+            katana.id = idEditando;
+            await axios.put(API, katana);   // axios manda el JSON solo
+        } else {
+            await axios.post(API, katana);
+        }
+
+        await traerKatanas(); // vuelve a cargar la tabla
+        Swal.fire({
+            icon: "success",
+            title: editando ? "Katana actualizada" : "Katana agregada",
+            timer: 1800,
+            showConfirmButton: false
         });
+    } catch (error) {
+        console.log(error);
+        Swal.fire("Error", "No se pudo guardar la katana", "error");
+    }
 }
 
 // DELETE
-function eliminarKatana(id) {
-    Swal.fire({
+async function eliminarKatana(id) {
+    const resultado = await Swal.fire({
         title: "¿Eliminar katana?",
         text: "Esta acción no se puede deshacer",
         icon: "warning",
         showCancelButton: true,
         confirmButtonText: "Sí, eliminar",
         cancelButtonText: "Cancelar"
-    }).then(function (resultado) {
-        if (!resultado.isConfirmed) return;
-
-        return pedir(API + "?id=" + id, { method: "DELETE" })
-            .then(function () {
-                return traerKatanas();
-            })
-            .then(function () {
-                Swal.fire({ icon: "success", title: "Katana eliminada", timer: 1800, showConfirmButton: false });
-            })
-            .catch(function (error) {
-                console.log(error);
-                Swal.fire("Error", "No se pudo eliminar la katana", "error");
-            });
     });
+
+    if (!resultado.isConfirmed) return;
+
+    try {
+        await axios.delete(API, { params: { id: id } }); // queda api.php?id=3
+        await traerKatanas();
+        Swal.fire({ icon: "success", title: "Katana eliminada", timer: 1800, showConfirmButton: false });
+    } catch (error) {
+        console.log(error);
+        Swal.fire("Error", "No se pudo eliminar la katana", "error");
+    }
 }
 
 // ---------- Eventos ----------
@@ -255,7 +238,7 @@ inputBuscar.addEventListener("keyup", mostrar);
 filtroUso.addEventListener("change", mostrar);
 
 // Botones editar y eliminar de cada fila
-tabla.addEventListener("click", function (e) {
+tabla.addEventListener("click", async function (e) {
     const boton = e.target.closest("button");
     if (!boton) return;
 
@@ -263,7 +246,7 @@ tabla.addEventListener("click", function (e) {
     if (boton.dataset.accion === "editar") {
         abrirEditar(id);
     } else if (boton.dataset.accion === "eliminar") {
-        eliminarKatana(id);
+        await eliminarKatana(id);
     }
 });
 

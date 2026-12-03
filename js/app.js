@@ -8,12 +8,10 @@
 // En Netlify las llamadas van a /api/ y el archivo _redirects las manda a AwardSpace.
 // En local se llama directo a XAMPP. Todas las direcciones terminan en "/".
 let URL_API;
-if (location.hostname.endsWith("netlify.app")) {
-    URL_API = "/api/";
-} else if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
     URL_API = "http://localhost/web/api/php/"; // tu XAMPP (aquí debe estar api.php)
 } else {
-    URL_API = "http://katanasv2.atwebpages.com/api3/";
+    URL_API = "https://katanasv2.atwebpages.com/api3/";
 }
 const API = URL_API + "api.php";
 

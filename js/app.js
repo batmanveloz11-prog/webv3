@@ -1,6 +1,8 @@
 // Katanas de Forgadores - VERSIÓN 3.0
 // CRUD con AXIOS y alertas de SweetAlert2
 // El backend es el mismo api.php de la versión 2 (un solo archivo con PDO)
+// Editar y eliminar se mandan como POST con ?_metodo=PUT / ?_metodo=DELETE,
+// porque algunos hostings gratis bloquean los métodos PUT y DELETE.
 
 // ---------- Configuración ----------
 // En Netlify las llamadas van a /api/ y el archivo _redirects las manda a AwardSpace.
@@ -180,7 +182,7 @@ async function guardarKatana() {
     try {
         if (editando) {
             katana.id = idEditando;
-            await axios.put(API, katana);   // axios manda el JSON solo
+            await axios.post(API + "?_metodo=PUT", katana);   // axios manda el JSON solo
         } else {
             await axios.post(API, katana);
         }
@@ -212,7 +214,7 @@ async function eliminarKatana(id) {
     if (!resultado.isConfirmed) return;
 
     try {
-        await axios.delete(API, { params: { id: id } }); // queda api.php?id=3
+        await axios.post(API + "?_metodo=DELETE&id=" + encodeURIComponent(id)); // queda api.php?_metodo=DELETE&id=3
         await traerKatanas();
         Swal.fire({ icon: "success", title: "Katana eliminada", timer: 1800, showConfirmButton: false });
     } catch (error) {
